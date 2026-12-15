@@ -11,6 +11,39 @@ type Sound = 'bell' | 'tick' | 'clank';
 const URLS: Record<Sound, string> = { bell: bellUrl, tick: tickUrl, clank: clankUrl };
 const players: Partial<Record<Sound, HTMLAudioElement>> = {};
 
+/**
+ * iOS Safari (and some Android browsers) only let a page play sound after a tap has started it once. The rest bell
+ * rings from a timer, not a tap, so on the first touch each sound is played silently once to unlock it.
+ */
+function unlockAudio() {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  const unlock = () => {
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+    for (const name of Object.keys(URLS) as Sound[]) {
+      try {
+        const a = (players[name] ??= new Audio(URLS[name]));
+        a.muted = true;
+        void a
+          .play()
+          .then(() => {
+            a.pause();
+            a.currentTime = 0;
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            a.muted = false;
+          });
+      } catch {
+        /* decoration only */
+      }
+    }
+  };
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+}
+unlockAudio();
+
 function play(name: Sound) {
   try {
     const a = (players[name] ??= new Audio(URLS[name]));

@@ -52,6 +52,10 @@ simple = { limit = 300, period = 60 }
 [triggers]
 crons = ["*/15 * * * *"]
 
+# The web app's origin is built in (worker/index.js, WEB_ORIGINS). Hosting it somewhere else? Add that origin:
+# [vars]
+# WEB_ORIGINS = "https://analog.example.com"
+#
 # To change a budget without touching code, for example when real use nears a cap:
 # [vars]
 # LIMITS = '{"maxNewPairsPerDay": 2000}'

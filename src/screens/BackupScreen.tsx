@@ -65,7 +65,7 @@ export function BackupScreen() {
     <Screen title="Backup and export" backButton meta={s.lastBackupAt ? `LAST BACKUP ${new Date(s.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()}` : 'NO MANUAL BACKUP YET'}>
       <Pad className="flex flex-col gap-2">
         <p className="text-ink2">
-          Analog also keeps a full copy after every workout, the last seven of them{p.kind === 'android' ? ', and Android carries those to a new phone with its own device backup' : ''}. These files are for when you want a copy you control.
+          Analog also keeps a full copy after every workout, the last seven of them{p.kind === 'android' ? ', and Android carries those to a new phone with its own device backup' : ''}{p.kind === 'web' ? ', inside this browser' : ''}. These files are for when you want a copy you control{p.kind === 'web' ? ': clearing this site\'s data in the browser deletes both the database and those copies, so export one now and then, or turn on sync' : ''}.
         </p>
         {msg ? <p aria-live="polite">{msg}</p> : null}
       </Pad>

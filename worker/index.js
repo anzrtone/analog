@@ -36,12 +36,22 @@ const BLOB_KEY = /^[0-9a-f]{32}$/;
 const TOKEN = /^[0-9a-f]{64}$/;
 
 /** The only web origins the app runs under. Requests with no Origin at all are not from a web page's script. */
-const ORIGINS = new Set(['https://localhost', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'http://localhost:1420']);
+const ORIGINS = new Set(['https://localhost', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'http://localhost:1420', 'http://localhost:4173']);
+/** Where the web app (PWA) is hosted. Add more, comma-separated, in the WEB_ORIGINS var (wrangler.toml) without touching code. */
+const WEB_ORIGINS = ['https://analog-app.github.io', 'https://anzrtone.github.io'];
 
-const corsFor = (request) => {
+const allowedOrigins = (env) => {
+  const extra = String(env?.WEB_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter((o) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o));
+  return new Set([...ORIGINS, ...WEB_ORIGINS, ...extra]);
+};
+
+const corsFor = (request, origins) => {
   const origin = request.headers.get('origin');
   return {
-    ...(origin && ORIGINS.has(origin) ? { 'access-control-allow-origin': origin } : {}),
+    ...(origin && origins.has(origin) ? { 'access-control-allow-origin': origin } : {}),
     vary: 'Origin',
     'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
     'access-control-allow-headers': 'content-type, x-sync-token, authorization',
@@ -54,9 +64,9 @@ const corsFor = (request) => {
  * rate limit. A page's fetch carries its Origin, <img>, <script> and the like announce themselves in Sec-Fetch-Dest, and
  * a no-cors fetch sends no Origin but still says it crossed sites. The app's own cross-origin fetches always send Origin.
  */
-function fromForeignPage(request) {
+function fromForeignPage(request, origins) {
   const origin = request.headers.get('origin');
-  if (origin) return !ORIGINS.has(origin);
+  if (origin) return !origins.has(origin);
   const dest = request.headers.get('sec-fetch-dest');
   if (dest && dest !== 'empty') return true;
   const site = request.headers.get('sec-fetch-site');
@@ -133,7 +143,7 @@ const ID = /^[0-9a-fA-F-]{8,64}$/;
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 /** The app's answer ids. No commas (they would split into several answers in /stats) and nothing like __proto__. */
 const CHOICE = /^[a-z0-9-]{1,40}$/;
-const PLATFORMS = new Set(['desktop', 'android', 'dev']);
+const PLATFORMS = new Set(['desktop', 'android', 'web', 'dev']);
 
 /** A short string with no control characters: these end up in the owner's terminal. */
 const str = (v, max) => (typeof v === 'string' && v.length <= max && !/\p{Cc}/u.test(v) ? v : null);
@@ -332,10 +342,11 @@ async function walkBucket(env) {
 
 export default {
   async fetch(request, env) {
-    const cors = corsFor(request);
+    const origins = allowedOrigins(env);
+    const cors = corsFor(request, origins);
     const reply = (status, body = null, extra = {}) => new Response(body, { status, headers: { ...cors, 'cache-control': 'no-store', ...extra } });
     try {
-      if (fromForeignPage(request)) return reply(403);
+      if (fromForeignPage(request, origins)) return reply(403);
       if (request.method === 'OPTIONS') return reply(204);
       const url = new URL(request.url);
       if (url.pathname === '/survey' || url.pathname === '/install') return request.method === 'POST' ? await record(request, env, url.pathname.slice(1), reply) : reply(405);

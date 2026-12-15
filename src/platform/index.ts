@@ -16,7 +16,8 @@ export async function loadPlatform(): Promise<Platform> {
   if (current) return current;
   if (isTauri()) current = (await import('./desktop')).desktop;
   else if (isAndroid()) current = (await import('./android')).android;
-  else current = (await import('./dev')).dev;
+  // Browsers (the installable PWA, and `npm run dev`).
+  else current = (await import('./web')).web;
   return current;
 }
 
@@ -24,6 +25,17 @@ export async function loadPlatform(): Promise<Platform> {
 export function platform(): Platform {
   if (!current) throw new Error('platform not loaded');
   return current;
+}
+
+/**
+ * True where exports and share cards go to the system share sheet: the Android app, and the web app on a phone or
+ * tablet (iOS, Android). Desktop saves a file instead.
+ */
+export function sharesNatively(): boolean {
+  const k = current?.kind;
+  if (k === 'android') return true;
+  if (k !== 'web') return false;
+  return typeof navigator.share === 'function' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 }
 
 /** Open a link outside the app (system browser). */

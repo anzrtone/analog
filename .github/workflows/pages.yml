@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 The Analog contributors
+# Publishes the web app (PWA) to GitHub Pages: the same build the Android and Windows shells load, served over HTTPS
+# so iPhone, iPad and any browser can open it and add it to the home screen.
+# One-time setup: repository Settings → Pages → Source: "GitHub Actions".
+# The app is served from https://<owner>.github.io/<repo>/ (relative paths, so any sub-path works). If that origin isn't
+# https://analog-app.github.io or https://anzrtone.github.io, add it to WEB_ORIGINS in worker/wrangler.toml and
+# redeploy the relay, or the "pairing code" sync is refused by it (everything else works without the relay).
+# checkout and setup-node are pinned to the same SHAs as build.yml; the Pages actions to their major versions
+# (Dependabot proposes SHA pins).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

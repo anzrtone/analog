@@ -3,12 +3,13 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
-// Analog ships only inside native shells: Tauri (Windows) and Capacitor (Android).
-// The dev server exists for building and testing; there is no PWA or hosted web build.
+// One build, three shells: Tauri (Windows), Capacitor (Android) and the web PWA (iPhone, iPad, any browser).
 const host = process.env.TAURI_DEV_HOST;
 
 const CHARSET = '<meta charset="UTF-8" />';
@@ -36,8 +37,55 @@ export const cspPlugin = (): Plugin => ({
   },
 });
 
+/** Every file under `dir`, as paths relative to it with forward slashes. */
+function filesIn(dir: string): string[] {
+  let out: string[] = [];
+  try {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      out = statSync(full).isDirectory() ? out.concat(filesIn(full).map((f) => `${name}/${f}`)) : out.concat(name);
+    }
+  } catch {
+    /* no public folder */
+  }
+  return out;
+}
+
+/** The service worker's file list: everything the build wrote and everything in public/, so the app opens offline. */
+export function precacheList(bundleFiles: string[], publicFiles: string[]): string[] {
+  const all = new Set(['./', 'index.html', ...bundleFiles, ...publicFiles].filter((f) => f !== 'sw.js' && !f.endsWith('.map')));
+  return [...all].sort();
+}
+
+/**
+ * The web PWA: emits sw.js from pwa/sw.js with the precache list and a version hash of the build in front, so every
+ * release is a new service worker and an old one is never left serving stale files. Build only.
+ */
+export const pwaPlugin = (): Plugin => ({
+  name: 'analog-pwa',
+  apply: 'build',
+  // After Vite has written index.html into the bundle.
+  enforce: 'post',
+  generateBundle(_options, bundle) {
+    const root = fileURLToPath(new URL('.', import.meta.url));
+    const publicFiles = filesIn(join(root, 'public'));
+    const files = precacheList(Object.keys(bundle), publicFiles);
+    const hash = createHash('sha256');
+    for (const name of Object.keys(bundle).sort()) {
+      const item = bundle[name]!;
+      hash.update(name);
+      hash.update(item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source));
+    }
+    for (const f of publicFiles) hash.update(f).update(readFileSync(join(root, 'public', f)));
+    const body = readFileSync(join(root, 'pwa', 'sw.js'), 'utf8');
+    hash.update(body);
+    const version = `${pkg.version}-${hash.digest('hex').slice(0, 12)}`;
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: `const VERSION = ${JSON.stringify(version)};\nconst PRECACHE = ${JSON.stringify(files)};\n${body}` });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), cspPlugin()],
+  plugins: [react(), cspPlugin(), pwaPlugin()],
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __DEV_BUILD__: JSON.stringify(process.env.NODE_ENV !== 'production') },
   clearScreen: false,
@@ -49,10 +97,15 @@ export default defineConfig({
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
     watch: { ignored: ['**/src-tauri/**', '**/android/**'] },
   },
+  preview: {
+    port: 4173,
+    strictPort: true,
+  },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
-    // WebView2 (Windows) and Android System WebView are both evergreen Chromium.
-    target: 'chrome105',
+    // WebView2 (Windows) and Android System WebView are evergreen Chromium; the PWA also runs in Safari on iOS 16.4+
+    // (the first with notifications for Home Screen apps) and current Firefox.
+    target: ['chrome105', 'safari16', 'firefox115'],
     outDir: 'dist',
     sourcemap: false,
     chunkSizeWarningLimit: 1500,

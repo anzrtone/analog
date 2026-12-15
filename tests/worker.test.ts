@@ -596,3 +596,23 @@ describe('owner stats', () => {
     expect(bucket.items.size).toBe(1500);
   });
 });
+
+describe('the web app (PWA)', () => {
+  it('lets the hosted web app through CORS, and an extra origin from WEB_ORIGINS', async () => {
+    const env = relayEnv();
+    const res = await call(env, 'OPTIONS', null, undefined, `/sync/${ID}`, { origin: 'https://analog-app.github.io' });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://analog-app.github.io');
+    expect((await call(env, 'GET', null, undefined, `/sync/${ID}`, { origin: 'https://lifts.example.org' })).status).toBe(403);
+    const mine = relayEnv({ WEB_ORIGINS: 'https://lifts.example.org/, not a url, http://insecure.example.org' });
+    const ok = await call(mine, 'OPTIONS', null, undefined, `/sync/${ID}`, { origin: 'https://lifts.example.org' });
+    expect(ok.headers.get('access-control-allow-origin')).toBe('https://lifts.example.org');
+    expect((await call(mine, 'GET', null, undefined, `/sync/${ID}`, { origin: 'http://insecure.example.org' })).status).toBe(403);
+  });
+
+  it('counts a web install', async () => {
+    const env = relayEnv();
+    expect((await post(env, '/install', install({ platform: 'web' }))).status).toBe(204);
+    expect(env.SYNC_BUCKET.items.get(`install/${ME}`)!.customMetadata).toMatchObject({ platform: 'web' });
+  });
+});

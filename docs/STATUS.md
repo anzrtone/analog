@@ -21,6 +21,18 @@ Honest state of the rebuild. "Verified" means a test or a check actually ran on 
 | Windows app (no installer) | `npx tauri build --no-bundle` compiles the shell with no warnings into a 4.3 MB `analog.exe`. Launched here: the welcome screen paints in Carbon with the brand fonts (`docs/screenshots/p9-desktop-first-launch.png`); from inside the window, `backup_dir` answers `Documents\Analog Backups`, `backup_list` answers an empty list, `backup_read` refuses `../secrets.json`, and the CSP blocks a fetch to another host |
 | CI on GitHub (`anzrtone/analog`) | The check job (typecheck, lint, tests, build), the Windows job (NSIS and MSI installers, portable exe) and the Android job pass. The Android job compiled the Java for the first time and builds `Analog-0.2.0.apk` signed with the release key from the repository secrets |
 
+## Web app (PWA), added 2026-12-15
+
+| What | How |
+| --- | --- |
+| Builds as an installable PWA | `npm run build` emits `sw.js` (precache list and version hash, `vite.config.ts` `pwaPlugin`), `manifest.webmanifest` and the icons; `tests/pwa.test.ts` checks the manifest, icon sizes, iOS tags and the precache list |
+| Offline | Built app served by `vite preview`, loaded once, server stopped, reloaded: the app and its fonts open from the service worker cache |
+| Updates | A rebuilt version was picked up by the open page, the old cache was deleted, and the visible page was not reloaded under the user |
+| Web platform in the browser (`src/platform/web.ts`) | Walked at 375 px: welcome, a workout with a ticked set and the rest bar, a queued notification "+15 s" applied on resume (2:53 → 3:07), a live "Skip", Finish writing the automatic backup into the browser's storage, the share card, a `#d=` program link opened while the app was open, the program share page with a web-link QR, Back walking the app's pages, Settings' notification button with permission denied |
+| Relay accepts the web app | `tests/worker.test.ts`: the hosted origins get CORS, `WEB_ORIGINS` adds one, `web` installs are counted |
+
+Not run: a real iPhone or Android phone (notification buttons, Wake Lock, the share sheet, Add to Home Screen), the File System Access sync folder, and the Pages deploy itself. iOS can't run a web app's timers in the background, so the "Rest over" alert there comes only when the app is opened again; doing better needs Web Push sent from a server at the end of each rest.
+
 ## Written but not run
 
 - **Everything native on a phone:** the lock-screen countdown with −15 / +15 / Skip, the exact alarm with the bell and two pulses, the AMTAP stopwatch with Stop, the workout note, queued taps replayed on resume, the hardware back button, `analog://program` links, the share sheet for exports, haptics, keep-awake, Android Auto Backup of `files/backups`, the notification and exact-alarm permission prompts.
@@ -32,7 +44,7 @@ Honest state of the rebuild. "Verified" means a test or a check actually ran on 
 ## Not done / later
 
 - **Health Connect** (0.1.0 had it written but never run). The `healthConnect` setting is kept so backups round-trip.
-- Exercise images; home-screen widget; Wear OS; iOS (SPEC §10 marks these "later").
+- Exercise images; home-screen widget; Wear OS (SPEC §10 marks these "later"). iOS is covered by the web app; a native iOS app is not planned.
 - Scheduled export to a folder the user picks (automatic backups go to the app's own folder).
 - Program builder drag-to-reorder (up/down buttons, as in 0.1.0).
 

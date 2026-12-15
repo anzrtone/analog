@@ -18,7 +18,7 @@ import type { ShareKind } from '@/features/nav';
 import { sharedExercises } from '@/features/programs';
 import { FORMAT_SIZE, mesoCard, prCard, programCard, progressCard, workoutCard, wrappedCard, type CardFormat, type CardOptions } from '@/features/share/cards';
 import { cardImageUrl, cardPng } from '@/features/share/render';
-import { platform } from '@/platform';
+import { platform, sharesNatively } from '@/platform';
 import { carbon, paper } from '@/theme/tokens';
 import { qrFits, qrPath } from '@/components/Qr';
 import { ChoiceRow, Pad, Screen, Section, Segmented } from '@/components/ui';
@@ -110,7 +110,7 @@ export function ShareScreen({ kind, id }: { kind: ShareKind; id: string }) {
     };
   }, [svg]);
   const { w, h } = FORMAT_SIZE[format];
-  const android = platform().kind === 'android';
+  const android = sharesNatively();
 
   const share = async () => {
     if (!svg) return;

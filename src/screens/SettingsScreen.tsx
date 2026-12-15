@@ -119,6 +119,7 @@ export function SettingsScreen() {
   const [notif, setNotif] = useState<string | null>(null);
   const [exact, setExact] = useState(true);
   const android = platform().kind === 'android';
+  const webNotes = platform().kind === 'web' && typeof Notification !== 'undefined';
   useEffect(() => {
     void platform().canScheduleExactAlarms().then(setExact);
   }, []);
@@ -179,6 +180,22 @@ export function SettingsScreen() {
         <ToggleRow label="Haptics" checked={s.haptics} onChange={(v) => set('haptics', v)} />
         <ToggleRow label="Other sounds" hint="pencil tick on a set, plate clank on a PR" checked={s.otherSounds} onChange={(v) => set('otherSounds', v)} />
         <ToggleRow label="Keep the screen on during workouts" checked={s.keepAwake} onChange={(v) => set('keepAwake', v)} />
+        {webNotes ? (
+          <Pad className="flex flex-col gap-2 py-2">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={async () => {
+                const ok = await platform().requestNotificationPermission();
+                setNotif(ok ? 'Allowed. With Analog in the background, the rest countdown shows as a notification and "Rest over" alerts you.' : 'Not allowed. The timer still works in the app; you can allow notifications for this site in the browser settings.');
+              }}
+            >
+              Allow rest notifications
+            </button>
+            {notif ? <p className="text-ink2">{notif}</p> : null}
+            <MarginNote>On iPhone and iPad, add Analog to the Home Screen first (Share, then Add to Home Screen): Safari only lets installed web apps notify. iOS pauses web apps in the background, so there the rest ends in the app when you open it again.</MarginNote>
+          </Pad>
+        ) : null}
         {android ? (
           <Pad className="flex flex-col gap-2 py-2">
             <button

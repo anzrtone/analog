@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 The Analog contributors
 /**
- * Native bridge contract. The engine, database and UI are shared; each shell (Tauri desktop, Capacitor Android)
+ * Native bridge contract. The engine, database and UI are shared; each shell (Tauri desktop, Capacitor Android, the web PWA)
  * implements this interface for what a WebView can't do on its own: lock-screen timers, exact alarms, files,
  * haptics, sharing. The engine and UI never import Capacitor or Tauri directly; they call `platform()`.
  */
@@ -45,7 +45,7 @@ export interface SyncFile {
 }
 
 export interface Platform {
-  kind: 'desktop' | 'android' | 'dev';
+  kind: 'desktop' | 'android' | 'web' | 'dev';
   /** Where the database lives, for the spine and About ("Saved to …"). */
   storageLabel: string;
   init(h: PlatformHandlers): Promise<void>;

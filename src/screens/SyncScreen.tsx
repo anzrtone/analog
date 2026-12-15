@@ -267,7 +267,7 @@ export function SyncScreen() {
                       </button>
                     ))
                   : null}
-                {clouds && clouds.length === 0 ? <p className="text-ink2">No cloud app found on this computer. Pick a folder you already sync another way, or use a pairing code instead.</p> : null}
+                {clouds && clouds.length === 0 ? <p className="text-ink2">{p.kind === 'web' ? 'Pick a folder your cloud app (Dropbox, OneDrive, Google Drive…) already syncs, or use a pairing code instead.' : 'No cloud app found on this computer. Pick a folder you already sync another way, or use a pairing code instead.'}</p> : null}
                 <button type="button" className="btn-secondary" onClick={() => void chooseFolder()}>
                   Use a different synced folder…
                 </button>
@@ -290,9 +290,11 @@ export function SyncScreen() {
                     <button type="button" className="btn-ghost" onClick={() => void chooseFolder()}>
                       Change…
                     </button>
-                    <button type="button" className="btn-ghost" onClick={() => void p.revealFolder(s.dir!).catch(() => setNote("Couldn't open that folder."))}>
-                      Open
-                    </button>
+                    {p.kind !== 'web' ? (
+                      <button type="button" className="btn-ghost" onClick={() => void p.revealFolder(s.dir!).catch(() => setNote("Couldn't open that folder."))}>
+                        Open
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

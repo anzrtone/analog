@@ -3,11 +3,12 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "version": "0.7.0",
-  "description": "Analog: the training log you own. Free, open-source, private lifting logbook for Android and Windows.",
+  "description": "Analog: the training log you own. Free, open-source, private lifting logbook for Android, Windows, iPhone and the web.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

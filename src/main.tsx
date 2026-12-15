@@ -19,6 +19,7 @@ import { deepLinkData } from '@/engine/programs/share';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { loadPlatform } from '@/platform';
 import { startSync } from '@/sync/runtime';
+import { registerServiceWorker } from './pwa';
 import { App } from './App';
 
 /** The bundled exercise library, refreshed when a release ships a newer one. Overrides and custom exercises stay. */
@@ -31,6 +32,7 @@ async function syncLibrary() {
 
 async function boot() {
   const p = await loadPlatform();
+  if (p.kind === 'web') void registerServiceWorker();
   // Screens read settings from memory from their first frame, never the defaults.
   await watchSettings();
   void requestPersistence();

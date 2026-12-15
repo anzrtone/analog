@@ -1,6 +1,6 @@
 # Analog
 
-**The training log you own.** A free, open-source, private workout tracker that looks like a paper lifting logbook. Android and Windows. No account, no ads, no tracking, nothing paywalled. Your data lives on your device, and nothing leaves it unless you opt in.
+**The training log you own.** A free, open-source, private workout tracker that looks like a paper lifting logbook. Android, Windows, and a web app for iPhone, iPad and any browser. No account, no ads, no tracking, nothing paywalled. Your data lives on your device, and nothing leaves it unless you opt in.
 
 - Adaptive volume: mesocycles that change weekly sets per muscle from your pump, joint, workload and recovery feedback, with the reason for every change shown.
 - A progression engine that explains itself: linear, double, triple, RIR-based, % of training max, top set + back-offs, time progression for holds, scheduled and reactive deloads.
@@ -17,7 +17,7 @@ See [docs/STATUS.md](docs/STATUS.md) for what is tested, what isn't, and what's 
 
 ## Stack
 
-Vite, React 18, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest. Android through Capacitor 8, Windows through Tauri 2. One web app in `src/`, two thin native shells in `android/` and `src-tauri/`.
+Vite, React 18, TypeScript, Tailwind CSS, Dexie (IndexedDB), Vitest. Android through Capacitor 8, Windows through Tauri 2, everything else as an installable PWA. One web app in `src/`, two thin native shells in `android/` and `src-tauri/`, and a service worker in `pwa/sw.js`. Each shell implements `src/platform/types.ts`; the web one is `src/platform/web.ts`.
 
 ## Run it
 
@@ -36,6 +36,35 @@ npm run lint
 npm test
 npm run build
 ```
+
+## Web app (iPhone, iPad, any browser)
+
+The same build runs as an installable, offline web app.
+
+```bash
+npm run build
+npm run preview
+```
+
+`npm run preview` serves `dist/` at http://localhost:4173 with the service worker on (the dev server leaves it off). To publish it, put `dist/` on any static HTTPS host: `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to `main` (turn it on once under Settings → Pages → Source: GitHub Actions). All paths are relative, so it works from a sub-path such as `https://<owner>.github.io/<repo>/`.
+
+To install it: on iPhone or iPad, open it in Safari, then Share → Add to Home Screen. On Android, Chrome offers Install app. On a computer, Chrome and Edge show an install button in the address bar.
+
+What the web app does, compared with the native apps:
+
+| | Web app |
+| --- | --- |
+| Logging, programs, history, stats, imports, share cards, backups, sync | Everything, offline. The data lives in the browser's IndexedDB |
+| Rest timer | In the app as everywhere. With notifications allowed and the app in the background, the countdown shows as a notification with −15 / +15 / Skip (Android, desktop), and "Rest over" alerts you on time. iOS pauses web apps in the background, so on iPhone the rest ends in the app (bar and bell) when you come back, and the buttons aren't shown (iOS doesn't support them) |
+| Keep the screen on | Screen Wake Lock (iOS 16.4+, Chrome, Edge) |
+| Haptics | Vibration on Android; none on iOS (Safari has no API) |
+| Exports and share cards | The share sheet on phones and tablets; a Save dialog or a download on computers |
+| Automatic backups | Kept in the browser's own storage (the last seven). Clearing the site's data removes them with the database, so export now and then or turn on sync |
+| Sync | Pairing code and sync file everywhere; a cloud folder in Chrome and Edge on a computer (File System Access) |
+| Program links and QR codes | A shared link is `…/#d=…` on the web app's own address, so any phone camera opens it |
+| Updates | Automatic: a new version downloads in the background and switches in the next time the app is in the background |
+
+The pairing-code sync talks to the relay Worker, which only accepts origins it knows. `https://analog-app.github.io` and `https://anzrtone.github.io` are built in; for any other host, add it to `WEB_ORIGINS` in `worker/wrangler.toml` and redeploy the Worker.
 
 ## Android
 

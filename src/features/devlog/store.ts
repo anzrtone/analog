@@ -2,7 +2,8 @@
 // Copyright (c) 2026 The Analog contributors
 import { LATEST_RELEASE_API } from '@/config';
 import { patchSettings, settings } from '@/db/settings';
-import { openLink } from '@/platform';
+import { openLink, platform } from '@/platform';
+import { updateWebApp } from '@/pwa';
 import { ask } from '@/components/Dialog';
 import { navigate } from '../nav';
 import { checkForUpdate, getJson, whatsNew, type CheckOutcome } from './logic';
@@ -37,7 +38,14 @@ export function runUpdateCheck(force = false): Promise<CheckOutcome> {
       if (r.patch) await patchSettings(r.patch);
       if (r.announce) {
         const { url, version } = r.announce;
-        ask(`Analog ${version} is out`, `You have ${appVersion()}. The release page has the download and what changed.`, [
+        // The web app updates itself: no download, just a reload into the new version.
+        if (platform().kind === 'web')
+          ask(`Analog ${version} is out`, `You have ${appVersion()}. Reload to switch to it; your data stays as it is.`, [
+            { text: 'Later', style: 'cancel' },
+            { text: 'Reload', onPress: () => void updateWebApp() },
+          ]);
+        else
+          ask(`Analog ${version} is out`, `You have ${appVersion()}. The release page has the download and what changed.`, [
           { text: 'Later', style: 'cancel' },
           { text: 'Get it', onPress: () => void openLink(url) },
         ]);
