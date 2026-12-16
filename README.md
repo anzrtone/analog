@@ -133,6 +133,8 @@ scripts/         browse.mjs (headless Edge for screenshots), walks/, android-res
 
 ## Privacy
 
+The user-facing version is [the privacy page](https://anzrtone.github.io/analog/privacy/) (`public/privacy/index.html`); keep the two in step.
+
 Everything is stored on your device, in the app's own IndexedDB, and Analog works the same whether or not you ever use anything below. Nothing goes online unless you opt in, and every one of these is off until you turn it on:
 
 - **Release check.** Asks GitHub's public release list for the newest version, when you press **Check** on the dev log or turn on the daily check. No cookies, no referrer, nothing about you.

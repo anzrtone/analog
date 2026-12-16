@@ -3,6 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { precacheList, pwaPlugin } from '../vite.config';
+import { allowedLink, PRIVACY_URL, SITE_URL } from '@/config';
+import { SHARE_WEB } from '@/engine/programs/share';
 
 const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as {
   start_url: string;
@@ -76,6 +78,18 @@ describe('service worker', () => {
       expect(web).toContain(`action: '${action}'`);
     }
     expect(sw).toContain("type: 'analog-action'");
+  });
+
+  it('ships the privacy page the app links to, and serves it as itself rather than the app', () => {
+    expect(PRIVACY_URL.startsWith(`${SITE_URL}/`)).toBe(true);
+    const page = PRIVACY_URL.slice(SITE_URL.length + 1);
+    expect(existsSync(`public/${page}index.html`)).toBe(true);
+    expect(sw).toContain('PRECACHE.includes(`${path}/index.html`)');
+    expect(allowedLink(PRIVACY_URL)).toBe(true);
+  });
+
+  it('shares program links that open the web app itself', () => {
+    expect(SHARE_WEB).toBe(`${SITE_URL}/#d=`);
   });
 
   it('never intercepts other hosts (the relay, GitHub)', () => {

@@ -44,9 +44,27 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || !req.url.startsWith(SCOPE)) return;
 
   if (req.mode === 'navigate') {
-    // The app is one page; the program links (#d=…) and any path under the scope open it.
+    // The app is one page; the program links (#d=…) and any path under the scope open it. Other pages the site
+    // ships (privacy/) are served as themselves, from the cache when they're in it.
     event.respondWith(
       (async () => {
+        const path = url.pathname.slice(new URL(SCOPE).pathname.length);
+        if (path && path !== 'index.html') {
+          // A folder without its slash (privacy) goes to privacy/, so the page's relative links resolve as on the server.
+          if (!path.endsWith('/') && PRECACHE.includes(`${path}/index.html`)) return Response.redirect(new URL(`${path}/`, SCOPE).href, 301);
+          for (const name of [path, `${path.replace(/\/?$/, '/')}index.html`]) {
+            if (!PRECACHE.includes(name)) continue;
+            const page = await caches.match(new URL(name, SCOPE).href, { cacheName: CACHE, ignoreVary: true });
+            if (page) return page;
+          }
+          if (/\.html?$|\/$/.test(path) || PRECACHE.some((f) => f.startsWith(`${path}/`))) {
+            try {
+              return await fetch(req);
+            } catch {
+              /* offline: open the app instead */
+            }
+          }
+        }
         const cached = await caches.match(INDEX, { cacheName: CACHE, ignoreVary: true });
         if (cached) return cached;
         try {

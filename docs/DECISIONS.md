@@ -81,7 +81,7 @@ Choices made while rebuilding Analog 0.2.0 on the Promodoro stack, with the reas
 - **The Tauri shell is Promodoro's without the tray, mini mode, global shortcut and alarm scheduler.** A logbook doesn't run in the background the way a focus timer does; closing the window quits. Kept: single instance (two windows would race on IndexedDB), the notification, dialog and opener plugins, and atomic file writes.
 - **The window never throttles its timers** (`backgroundThrottling: disabled` and Promodoro's browser flags), so the page's own timeout for the end of rest is on time behind other windows, and a desktop notification says "Rest over" when Analog isn't focused.
 - **Automatic backups go to `Documents\Analog Backups`** through four Rust commands (`backup_dir`, `backup_write`, `backup_list`, `backup_read`) that only ever touch `analog-backup-*.json` names in that folder. Exports use the Save dialog and `write_text_file` / `write_base64_file`, as in Promodoro.
-- **CSP:** `connect-src 'self' ipc: http://ipc.localhost https://api.github.com` and nothing else. The opener may open only `https://github.com/*` and `https://analog-app.github.io/*`.
+- **CSP:** `connect-src 'self' ipc: http://ipc.localhost https://api.github.com` and nothing else. The opener may open only `https://github.com/*` and `https://anzrtone.github.io/*` (the web app and its privacy page; it was `analog-app.github.io`, which never went up).
 - **Window:** 1440 × 900 like 0.1.0's Electron window, minimum 380 × 560, Carbon background so there is no white flash before the first paint.
 - **The installers were not built here** (`tauri build --no-bundle` only): the bundler downloads NSIS and WiX into the user profile on drive C:, which is nearly full. CI builds them.
 

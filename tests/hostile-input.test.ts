@@ -370,7 +370,7 @@ describe('the update check and outside links', () => {
 
   it('only ever opens https links to the app\'s own places', () => {
     expect(allowedLink(`${RELEASES_URL}/tag/v1`)).toBe(true);
-    expect(allowedLink('https://analog-app.github.io/privacy')).toBe(true);
+    expect(allowedLink('https://anzrtone.github.io/analog/privacy/')).toBe(true);
     expect(allowedLink('https://supportkori.com/anzar')).toBe(true);
     for (const bad of ['javascript:alert(1)', 'https://evil.test', 'http://github.com/x', 'https://github.com.evil.test/x', 'https://github.com@evil.test/x', 'intent://x', 'file:///c:/x', 'not a url']) expect(allowedLink(bad), bad).toBe(false);
   });

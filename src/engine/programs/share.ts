@@ -8,8 +8,8 @@ import { DEFAULT_MESO, type Program } from './types';
 // Programs travel as compressed JSON in a link or QR code. No server involved.
 
 export const SHARE_SCHEME = 'analog://program?d=';
-/** Static GitHub Pages fallback for people without the app installed. */
-export const SHARE_WEB = `${SITE_URL}/p/#d=`;
+/** The web app itself: it opens the program in any browser, for people without the app installed (src/platform/web.ts reads #d=). */
+export const SHARE_WEB = `${SITE_URL}/#d=`;
 
 /**
  * LZ output can grow with the square of its input and cannot be stopped partway, so the only real guard against a
