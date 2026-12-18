@@ -105,6 +105,10 @@ export function TodayScreen() {
                 <span className="flex-1">Import your Strong or Hevy history</span>
                 <span className="text-pencil">CSV</span>
               </RuledRow>
+              <RuledRow onClick={() => navigate({ name: 'import', mode: 'text' })} label="Type in past workouts">
+                <span className="flex-1">Type in workouts from a notebook</span>
+                <span className="text-pencil">BY HAND</span>
+              </RuledRow>
               <RuledRow onClick={() => navigate({ name: 'backup' })} label="Restore from a backup">
                 <span className="flex-1">Restore an Analog backup</span>
                 <span className="text-pencil">JSON</span>

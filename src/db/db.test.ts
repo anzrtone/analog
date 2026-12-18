@@ -2,13 +2,14 @@
 // Copyright (c) 2026 The Analog contributors
 import { readFileSync } from 'node:fs';
 import { parseStrong } from '@/engine/import/csv';
+import { parseWorkoutText } from '@/engine/import/text';
 import { checkBackup, exportAll, restoreAll } from './backup';
 import { createExercise, getExercise, listExercises, searchExercises, sessionCounts, setHidden, setStickyNote, syncSeed, updateExercise, type SeedExercise } from './exercises';
 import { commitImport } from './importer';
 import { activeRun, ensureDefaultGym, getProgram, loadLandmarks, recordPrs, saveLandmark, saveProgram, startRun, saveRunState } from './repos';
 import { loadSettings, saveSetting } from './settings';
 import { countSetReads, seedHistory, testDb } from './testing';
-import { activeWorkout, addExercise, addSet, completeSet, exerciseHistory, finishWorkout, getWorkout, groupExercises, hasHistory, historyPage, prBaseline, previousPerformance, setsBetween, startWorkout, swapExercise, toLoggedSet, updateSet } from './workouts';
+import { activeWorkout, addExercise, addSet, completeSet, createPastWorkout, exerciseHistory, finishWorkout, getWorkout, groupExercises, hasHistory, historyPage, moveWorkout, prBaseline, previousPerformance, setsBetween, startWorkout, swapExercise, toLoggedSet, updateSet } from './workouts';
 import { DEFAULT_MESO, emptyRunState } from '@/engine/programs/types';
 import { detectPrs } from '@/engine/prs/detect';
 import type { SetType } from '@/engine/setTypes';
@@ -248,5 +249,52 @@ describe('import and backup', () => {
   it('rejects files that are not backups', () => {
     expect(checkBackup('{"x":1}')).toEqual({ ok: false, error: "This isn't an Analog backup." });
     expect(checkBackup('nope')).toEqual({ ok: false, error: "This file isn't valid JSON." });
+  });
+});
+
+describe('past workouts', () => {
+  it('logs a finished workout on an earlier day, 6 pm to 7 pm', async () => {
+    const db = testDb();
+    const now = new Date(2026, 11, 18, 12, 0).getTime();
+    const id = await createPastWorkout(db, new Date(2026, 10, 3, 9, 15).getTime(), {}, now);
+    const w = (await getWorkout(db, id))!.workout;
+    expect(w.startedAt).toBe(new Date(2026, 10, 3, 18, 0).getTime());
+    expect(w.endedAt).toBe(new Date(2026, 10, 3, 19, 0).getTime());
+    expect(w.open).toBeUndefined();
+  });
+
+  it('keeps today’s inside the day and not past now', async () => {
+    const db = testDb();
+    const early = new Date(2026, 11, 18, 0, 30).getTime();
+    const w = (await getWorkout(db, await createPastWorkout(db, early, {}, early)))!.workout;
+    expect(w.startedAt).toBe(new Date(2026, 11, 18).getTime());
+    expect(w.endedAt).toBe(early);
+    await expect(createPastWorkout(db, new Date(2026, 11, 19).getTime(), {}, early)).rejects.toThrow();
+  });
+
+  it('moves a workout to another day with its ticked sets', async () => {
+    const db = testDb();
+    await syncSeed(db, seed);
+    const t0 = new Date(2026, 10, 3, 18, 0).getTime();
+    const id = await startWorkout(db, { title: 'Moved' }, t0);
+    await addExercise(db, id, 'Barbell_Bench_Press', { sets: [{}, {}] });
+    const sets = (await getWorkout(db, id))!.exercises[0]!.sets;
+    await completeSet(db, sets[0]!.id, { weightG: 80000, reps: 5 }, t0 + 60_000);
+    await finishWorkout(db, id, t0 + 3600_000);
+    const day = 86400_000 * 7;
+    await moveWorkout(db, id, t0 - day, t0 - day + 3600_000);
+    const after = (await getWorkout(db, id))!;
+    expect(after.workout.startedAt).toBe(t0 - day);
+    expect(after.exercises[0]!.sets.map((x) => x.completedAt)).toEqual([t0 + 60_000 - day]);
+  });
+
+  it('imports typed-in workouts once, however often the text is imported', async () => {
+    const db = testDb();
+    await syncSeed(db, seed);
+    const r = parseWorkoutText('2024-03-04 Push\nBench: 80x5x3\n2024-03-06\nBarbell Squat: 100x5', 'kg', new Date(2026, 0, 1).getTime());
+    const mapping = { Bench: { exerciseId: 'Barbell_Bench_Press' }, 'Barbell Squat': { exerciseId: 'Barbell_Squat' } };
+    expect(await commitImport(db, r, mapping, null)).toMatchObject({ workouts: 2, sets: 4 });
+    expect(await commitImport(db, r, mapping, null)).toMatchObject({ workouts: 0, skippedDuplicates: 2 });
+    expect((await exerciseHistory(db, 'Barbell_Bench_Press')).map((s) => s.weightG)).toEqual([80000, 80000, 80000]);
   });
 });

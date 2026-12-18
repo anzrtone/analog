@@ -16,7 +16,7 @@ import { volumeLoadG } from '@/engine/volume/count';
 import { useData } from '@/features/data';
 import { back, navigate } from '@/features/nav';
 import { useWide } from '@/features/responsive';
-import { reopenWorkout, startEmptyWorkout } from '@/features/workout/actions';
+import { logPastWorkout, reopenWorkout, startEmptyWorkout } from '@/features/workout/actions';
 import { canUndoFinish } from '@/services/undoFinish';
 import { Stamp } from '@/components/Brand';
 import { ask } from '@/components/Dialog';
@@ -31,8 +31,27 @@ let lastOffset = 0;
 /**
  * One month, starting the week on the day chosen in Settings, stepping back as far as the oldest workout. Filled date = trained, ringed date = today.
  * Each month is read when it's opened, so a long history costs nothing here. A filled date opens its workout; a day
- * with two or more asks which one.
+ * with two or more asks which one. An empty day up to today logs a workout you did then. It steps back ten years
+ * before the oldest workout at least, so older history can be filled in.
  */
+/** Under the calendar: how to fill in workouts from before the app. */
+function BackfillNote() {
+  return (
+    <Pad className="-mt-2 pb-3">
+      <MarginNote>
+        Tap an empty day to log a workout you did then, or{' '}
+        <button type="button" className="underline" onClick={() => navigate({ name: 'import', mode: 'text' })}>
+          type in several at once
+        </button>
+        .
+      </MarginNote>
+    </Pad>
+  );
+}
+
+/** How far back the calendar goes even with no workouts there, to log old ones. */
+const BACKFILL_MONTHS = 120;
+
 function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {
   const { clock, weekStart } = useSettings();
   const [offset, setOffset] = useState(lastOffset);
@@ -47,18 +66,24 @@ function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {
   const workouts = useData((d) => finishedWorkouts(d, new Date(year, month, 1).getTime(), new Date(year, month + 1, 1).getTime()), [year, month], [] as Workout[]);
   const oldest = useData((d) => firstWorkoutAt(d), [], null as number | null);
   const oldestDate = oldest === null ? null : new Date(oldest);
-  const maxOffset = oldestDate ? (today.getFullYear() - oldestDate.getFullYear()) * 12 + today.getMonth() - oldestDate.getMonth() : 0;
+  const maxOffset = Math.max(BACKFILL_MONTHS, oldestDate ? (today.getFullYear() - oldestDate.getFullYear()) * 12 + today.getMonth() - oldestDate.getMonth() : 0);
   const trained = calendarDays(workouts);
   const { lead, days } = monthGrid(year, month, weekStart);
   const title = start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const todayKey = dayKey(today);
   const onDay = (key: string) => workouts.filter((w) => dayKey(new Date(w.startedAt)) === key).sort((a, b) => a.startedAt - b.startedAt);
+  const longDate = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
   const openDay = (date: Date) => {
     const found = onDay(dayKey(date));
     if (found.length === 1) return onOpen(found[0]!.id);
     const time = (w: Workout) => new Date(w.startedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: clock === '12h' });
-    ask(date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), 'Which workout?', [{ text: 'Cancel', style: 'cancel' }, ...found.map((w) => ({ text: `${w.title}, ${time(w)}`, onPress: () => onOpen(w.id) }))]);
+    ask(longDate(date), 'Which workout?', [{ text: 'Cancel', style: 'cancel' }, ...found.map((w) => ({ text: `${w.title}, ${time(w)}`, onPress: () => onOpen(w.id) })), { text: 'Log another', onPress: () => void logPastWorkout(date.getTime()) }]);
   };
+  const logDay = (date: Date) =>
+    ask(longDate(date), 'Log a workout you did on this day?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log workout', onPress: () => void logPastWorkout(date.getTime()) },
+    ]);
   return (
     <div className="px-margin pb-4 pt-1" data-tour="history-calendar">
       <div className="mb-1 flex items-center justify-between">
@@ -103,10 +128,24 @@ function MonthCalendar({ onOpen }: { onOpen: (id: string) => void }) {
                 </button>
               );
             }
+            if (date > today) {
+              return (
+                <span key={key} style={style} className={cx(shape, 'text-erased')}>
+                  {i + 1}
+                </span>
+              );
+            }
             return (
-              <span key={key} style={style} className={cx(shape, isToday ? 'border border-ink text-ink' : date > today ? 'text-erased' : 'text-pencil')}>
+              <button
+                key={key}
+                type="button"
+                style={style}
+                aria-label={`${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}: log a workout`}
+                onClick={() => logDay(date)}
+                className={cx(shape, 'relative before:absolute before:-inset-x-2 before:-inset-y-0.5 hover:bg-rule/60', isToday ? 'border border-ink text-ink' : 'text-pencil')}
+              >
                 {i + 1}
-              </span>
+              </button>
             );
           })}
         </div>
@@ -144,6 +183,8 @@ export function HistoryScreen() {
     return (
       <Screen title="History">
         <EmptyState line="Blank page. Start your first workout." action="Start a workout" onAction={() => void startEmptyWorkout()} />
+        <MonthCalendar onOpen={open} />
+        <BackfillNote />
       </Screen>
     );
   }
@@ -152,6 +193,7 @@ export function HistoryScreen() {
   const list = (
     <>
       <MonthCalendar onOpen={open} />
+      <BackfillNote />
       <div className="h-px bg-rule" />
       {items.map((item, index) => (
         <RuledRow

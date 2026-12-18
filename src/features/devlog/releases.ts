@@ -24,6 +24,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-18',
+    summary: 'Fill in workouts from before you used Analog: tap a day on the calendar, move a workout to another day, or type in many at once. Analog also runs as a web app on iPhone, iPad and any browser.',
+    notes: [
+      { tag: 'new', text: 'Log a past workout. Tap an empty day on the History calendar, add what you did and tick the sets. If you leave without ticking anything, nothing is saved.' },
+      { tag: 'new', text: 'Type in many workouts at once (Import, then Type them in): a date line, then one line per exercise, like “Bench Press: 80x5, 80x5x3”. It shows what it read as you type, and importing the same text twice adds nothing.' },
+      { tag: 'new', text: 'Change a workout’s day. Edit it and tap When: its sets move with it.' },
+      { tag: 'new', text: 'The web app: install Analog from Safari on iPhone and iPad, or from Chrome or Edge anywhere. It works offline and keeps your data in the browser.' },
+      { tag: 'better', text: 'The History calendar shows even before your first workout, and goes back ten years to fill in.' },
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-11-12',
     summary: 'Undo a mis-tapped Finish, choose which day your weeks start on, and open the workout behind any recent set.',

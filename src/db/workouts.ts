@@ -122,6 +122,42 @@ export async function startWorkout(d: AnalogDB, init: Partial<WorkoutRow> & { ti
   return id;
 }
 
+/**
+ * A workout you did on an earlier day, logged after the fact: already finished, 6 pm to 7 pm on that day (or the hour
+ * up to now, when that's later than now). Its sets are added in the editor.
+ */
+export async function createPastWorkout(d: AnalogDB, day: number, init: Partial<WorkoutRow> = {}, now = Date.now()): Promise<string> {
+  const midnight = new Date(day);
+  midnight.setHours(0, 0, 0, 0);
+  const dayStart = midnight.getTime();
+  if (dayStart > now) throw new Error('That day hasn’t happened yet.');
+  let start = dayStart + 18 * 3600_000;
+  let end = start + 3600_000;
+  if (end > now) {
+    end = now;
+    start = Math.max(dayStart, end - 3600_000);
+  }
+  const id = newId();
+  await d.workouts.add(workoutRow({ title: 'Workout', ...init, id, startedAt: start, endedAt: end }));
+  return id;
+}
+
+/**
+ * Move a finished workout to a new start and end, on any day. Its ticked sets move by as much as the start did, so
+ * "last time", PRs and charts keep them in order inside the workout.
+ */
+export async function moveWorkout(d: AnalogDB, id: string, startedAt: number, endedAt: number | null): Promise<void> {
+  await d.transaction('rw', d.workouts, d.workoutSets, async () => {
+    const w = await d.workouts.get(id);
+    if (!w) return;
+    const delta = startedAt - w.startedAt;
+    await d.workouts.update(id, { startedAt, endedAt });
+    if (!delta) return;
+    const sets = await d.workoutSets.where('workoutId').equals(id).filter((s) => s.completedAt != null).toArray();
+    for (const s of sets) await d.workoutSets.update(s.id, { completedAt: s.completedAt! + delta });
+  });
+}
+
 /** The unfinished workout, if the app was closed mid-session (newest first). */
 export async function activeWorkout(d: AnalogDB): Promise<Workout | null> {
   const open = await d.workouts.where('open').equals(1).toArray();

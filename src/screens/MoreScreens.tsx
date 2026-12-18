@@ -27,7 +27,7 @@ const row = (title: string, to: Route, hint?: string) => ({ title, to, hint });
 
 const GROUPS = [
   { title: 'TRAINING', rows: [row('Bodyweight and measurements', { name: 'measurements' })] },
-  { title: 'YOUR DATA', rows: [row('Import from Strong or Hevy', { name: 'import' }, 'CSV'), row('Backup and export', { name: 'backup' }, 'JSON, CSV, restore'), row('Sync between devices', { name: 'sync' }, 'optional, off by default')] },
+  { title: 'YOUR DATA', rows: [row('Import or type in past workouts', { name: 'import' }, 'Strong, Hevy, by hand'), row('Backup and export', { name: 'backup' }, 'JSON, CSV, restore'), row('Sync between devices', { name: 'sync' }, 'optional, off by default')] },
   { title: 'APP', rows: [row('Settings', { name: 'settings' }), row('About Analog', { name: 'about' }), row('Dev log', { name: 'devlog' }, 'what changed in each release')] },
 ];
 

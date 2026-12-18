@@ -30,7 +30,7 @@ export interface ImportedSet {
 }
 
 export interface ImportResult {
-  source: 'strong' | 'hevy' | 'analog-csv';
+  source: 'strong' | 'hevy' | 'analog-csv' | 'analog-text';
   workouts: ImportedWorkout[];
   /** Distinct exercise names, for the mapping screen. */
   exerciseNames: string[];

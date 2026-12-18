@@ -117,7 +117,7 @@ const CurrentScreen = memo(function CurrentScreen({ route }: { route: Route }) {
     case 'measurements':
       return <MeasurementsScreen />;
     case 'import':
-      return <ImportScreen />;
+      return <ImportScreen key={route.mode ?? 'file'} mode={route.mode} />;
     case 'backup':
       return <BackupScreen />;
     case 'sync':

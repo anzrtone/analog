@@ -22,7 +22,7 @@ export type Route =
   | { name: 'exerciseEdit'; id?: string; /** Name to start a new exercise with. */ prefill?: string; /** Hand the new exercise back to this picker token (the import mapping). */ picker?: string }
   | { name: 'gym'; id: string }
   | { name: 'measurements' }
-  | { name: 'import' }
+  | { name: 'import'; /** Open on typing workouts in, not on picking a file. */ mode?: 'text' }
   | { name: 'backup' }
   | { name: 'sync' }
   | { name: 'settings' }
@@ -62,6 +62,11 @@ export function back(): boolean {
   stack = stack.slice(0, -1);
   emit();
   return true;
+}
+
+/** Whether a page like this is anywhere on the stack (open under another one counts). */
+export function inStack(match: (r: Route) => boolean): boolean {
+  return stack.some(match);
 }
 
 export function current(): Route {

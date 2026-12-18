@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 The Analog contributors
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { getExercises, type Exercise } from '@/db/exercises';
 import { db } from '@/db/schema';
 import { useSettings } from '@/db/settings';
-import { addSet, completeSet, getWorkout, removeExercise, uncompleteSet, updateWorkout, type FullWorkout, type WorkoutSet } from '@/db/workouts';
+import { addSet, completeSet, getWorkout, moveWorkout, removeExercise, uncompleteSet, updateWorkout, type FullWorkout, type WorkoutSet } from '@/db/workouts';
 import { setTypeInfo } from '@/engine/setTypes';
 import { groupLabels } from '@/engine/timer/rest';
 import { formatTimeOfDay, resolveSpan } from '@/engine/timer/session';
 import { useData } from '@/features/data';
-import { navigate } from '@/features/nav';
+import { back, navigate } from '@/features/nav';
 import { useWide } from '@/features/responsive';
-import { finishEditingWorkout } from '@/features/workout/actions';
+import { finishEditingWorkout, isFreshWorkout, leaveFreshWorkout } from '@/features/workout/actions';
 import { ask } from '@/components/Dialog';
 import { SetColumns, SetRow, type SetField } from '@/components/SetRow';
 import { cx, Field, MarginNote, Pad, RuledRow, Screen, Section, Sheet } from '@/components/ui';
@@ -39,21 +39,36 @@ function NameFields({ id, title, notes }: { id: string; title: string; notes: st
   );
 }
 
-/** "From 6:30 pm to 7:45 pm" for a workout that's over. The day stays the same. */
+/** "2024-03-04" for a date input, in local time. */
+function isoDay(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Local midnight of a date input's "2024-03-04", or null. */
+function fromIsoDay(v: string): number | null {
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(+m[1]!, +m[2]! - 1, +m[3]!).getTime() : null;
+}
+
+/** "On 4 March, from 6:30 pm to 7:45 pm" for a workout that's over. Its ticked sets move with it. */
 function TimesSheet({ workout, onClose }: { workout: FullWorkout['workout']; onClose: () => void }) {
   const clock = useSettings().clock;
+  const [day, setDay] = useState(isoDay(workout.startedAt));
   const [from, setFrom] = useState(formatTimeOfDay(workout.startedAt, clock));
   const [to, setTo] = useState(workout.endedAt ? formatTimeOfDay(workout.endedAt, clock) : '');
   const [error, setError] = useState<string | null>(null);
   const save = () => {
+    const on = fromIsoDay(day);
+    if (on == null) return setError('Pick a day.');
     if (!to.trim()) return setError('Add an end time.');
-    const r = resolveSpan(from, to, workout.startedAt, Date.now(), clock);
+    const r = resolveSpan(from, to, on, Date.now(), clock);
     if (!r.ok) return setError(r.error);
-    void updateWorkout(db, workout.id, { startedAt: r.startedAt, endedAt: r.endedAt });
+    void moveWorkout(db, workout.id, r.startedAt, r.endedAt);
     onClose();
   };
   return (
-    <Sheet open onClose={onClose} title="Workout time">
+    <Sheet open onClose={onClose} title="Date and time">
       <form
         className="flex flex-col gap-3 px-margin pb-2 pt-2 wide:px-6"
         onSubmit={(e) => {
@@ -61,6 +76,7 @@ function TimesSheet({ workout, onClose }: { workout: FullWorkout['workout']; onC
           save();
         }}
       >
+        <Field label="Day" type="date" value={day} max={isoDay(Date.now())} onChange={(e) => (setDay(e.target.value), setError(null))} />
         <div className="flex gap-2">
           <div className="flex-1">
             <Field label="From" value={from} autoCapitalize="none" autoCorrect="off" onChange={(e) => (setFrom(e.target.value), setError(null))} />
@@ -74,10 +90,10 @@ function TimesSheet({ workout, onClose }: { workout: FullWorkout['workout']; onC
             {error}
           </p>
         ) : (
-          <p className="t-hint">The day stays the same.</p>
+          <p className="t-hint">Change the day to move the workout in your history. Its sets move with it.</p>
         )}
         <button type="submit" className="btn-primary">
-          Save times
+          Save
         </button>
       </form>
     </Sheet>
@@ -99,6 +115,9 @@ export function WorkoutEditScreen({ id }: { id: string }) {
   const [detailFor, setDetailFor] = useState<string | null>(null);
   const [timesOpen, setTimesOpen] = useState(false);
   const labels = useMemo(() => groupLabels(full?.exercises ?? []), [full]);
+  const [fresh] = useState(() => isFreshWorkout(id));
+  // A past workout logged from the calendar and left with nothing ticked is thrown away.
+  useEffect(() => () => void leaveFreshWorkout(id), [id]);
 
   if (full === undefined) return <div className="min-h-full" />;
   if (!full) {
@@ -130,6 +149,12 @@ export function WorkoutEditScreen({ id }: { id: string }) {
 
   const done = () => {
     const sets = full.exercises.reduce((a, e) => a + e.sets.length - e.sets.filter((x) => x.completedAt == null).length, 0);
+    if (sets === 0 && fresh) {
+      return ask('Nothing logged yet', 'Add an exercise and tick the sets you did, or discard this workout.', [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => void back() },
+      ]);
+    }
     if (sets === 0) return ask('No sets left', 'A workout needs at least one set. To remove the whole workout, delete it from History.');
     if (unticked === 0) return void finishEditingWorkout(id);
     ask('Done editing?', `${unticked} set${unticked > 1 ? 's' : ''} not ticked. Unticked sets will be removed.`, [
@@ -140,9 +165,9 @@ export function WorkoutEditScreen({ id }: { id: string }) {
 
   return (
     <Screen
-      title="Edit workout"
+      title={fresh ? 'Log past workout' : 'Edit workout'}
       backButton
-      meta={new Date(w.startedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}
+      meta={new Date(w.startedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}
       footer={
         <button type="button" className="btn-primary w-full" onClick={done}>
           Done
@@ -150,12 +175,12 @@ export function WorkoutEditScreen({ id }: { id: string }) {
       }
     >
       <NameFields key={id} id={id} title={w.title} notes={w.notes} />
-      <RuledRow onClick={() => setTimesOpen(true)} label="Change the workout time">
-        <span className="flex-1">Time</span>
-        <span className="t-num-m text-ink2">{`${formatTimeOfDay(w.startedAt, s.clock)} – ${w.endedAt ? formatTimeOfDay(w.endedAt, s.clock) : '…'}`}</span>
+      <RuledRow onClick={() => setTimesOpen(true)} label="Change the workout date and time">
+        <span className="flex-1">When</span>
+        <span className="t-num-m text-ink2">{`${new Date(w.startedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(w.startedAt).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}, ${formatTimeOfDay(w.startedAt, s.clock)} – ${w.endedAt ? formatTimeOfDay(w.endedAt, s.clock) : '…'}`}</span>
       </RuledRow>
       <Pad className="py-2">
-        <MarginNote>Changes save as you make them. Tick a set to keep it; unticked sets are removed when you tap Done.</MarginNote>
+        <MarginNote>{fresh ? 'Add the exercises you did and tick each set. Fix the time above if it’s off.' : 'Changes save as you make them. Tick a set to keep it; unticked sets are removed when you tap Done.'}</MarginNote>
       </Pad>
 
       {full.exercises.map((e, ei) => {

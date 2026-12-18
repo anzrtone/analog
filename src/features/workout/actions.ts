@@ -5,7 +5,7 @@ import { activeRun } from '@/db/repos';
 import { db } from '@/db/schema';
 import { settings } from '@/db/settings';
 import { editDb, sampleShown } from '@/db/shown';
-import { activeWorkout, addExercise, addSet, completeSet, deleteWorkout, getWorkout, previousPerformance, startWorkout, tidyEditedWorkout, uncompleteSet, updateSet, updateWorkout, type FullWorkout, type WorkoutSet } from '@/db/workouts';
+import { activeWorkout, addExercise, addSet, completeSet, createPastWorkout, deleteWorkout, getWorkout, previousPerformance, startWorkout, tidyEditedWorkout, uncompleteSet, updateSet, updateWorkout, type FullWorkout, type WorkoutSet } from '@/db/workouts';
 import { formatSet } from '@/engine/math/units';
 import { followTargets } from '@/engine/progression/follow';
 import { generateWarmups } from '@/engine/math/warmup';
@@ -17,7 +17,7 @@ import { reopenFinished, snapshotBeforeFinish } from '@/services/undoFinish';
 import { nudgeSync } from '@/sync/runtime';
 import { runAutoBackup } from '../autoBackup';
 import { currentGym, engineSettings, rounder } from '../gym';
-import { back, navigate, replace } from '../nav';
+import { back, inStack, navigate, replace } from '../nav';
 import { sensory } from '../sensory';
 import { createStore } from '../store';
 import { restTimer } from './timers';
@@ -44,6 +44,32 @@ export async function startEmptyWorkout(): Promise<void> {
   prStamps.set({});
   void askForNotificationsOnce();
   navigate({ name: 'workout', id });
+}
+
+/** Past workouts logged from the calendar that haven't been through Done yet: left blank, they're thrown away. */
+const freshIds = new Set<string>();
+export const isFreshWorkout = (id: string): boolean => freshIds.has(id);
+
+/** Log a workout you did on an earlier day: a finished, empty workout on that day, opened in the editor. */
+export async function logPastWorkout(day: number): Promise<void> {
+  const id = await createPastWorkout(db, day, { gymId: settings().defaultGymId });
+  freshIds.add(id);
+  navigate({ name: 'workoutEdit', id });
+}
+
+/**
+ * The editor of a just-logged past workout has closed. Still on the page stack (the exercise library is open on top)
+ * means nothing yet. Otherwise: nothing ticked, it goes; something ticked, it's kept and tidied like Done would.
+ */
+export async function leaveFreshWorkout(id: string): Promise<void> {
+  if (!freshIds.has(id) || inStack((r) => r.name === 'workoutEdit' && r.id === id)) return;
+  freshIds.delete(id);
+  const full = await getWorkout(db, id);
+  if (!full) return;
+  if (!full.exercises.some((e) => e.sets.some((x) => x.completedAt != null))) return void (await deleteWorkout(db, id));
+  await tidyEditedWorkout(db, id);
+  await summarise(db, id, settings().unit, true);
+  nudgeSync();
 }
 
 export async function startNextProgramDay(): Promise<void> {
@@ -181,6 +207,7 @@ export async function reopenWorkout(workoutId: string): Promise<boolean> {
  * touched: it moved on when the workout was first finished, and the next day's targets are read from history.
  */
 export async function finishEditingWorkout(workoutId: string): Promise<void> {
+  freshIds.delete(workoutId);
   await tidyEditedWorkout(db, workoutId);
   await summarise(db, workoutId, settings().unit, true);
   back();
